@@ -1,6 +1,6 @@
 {
   "name": "dsh-file-explorer",
-  "version": "2.6.0",
+  "version": "2.6.1",
   "description": "File management and editor add-on for the DSH web client's official right-sidebar Files page: create/rename/delete files and folders, copy absolute and workspace-relative paths (both `/`), drag files into the composer as @path references, and edit text with optimistic-concurrency protection using the official shared highlighter.",
   "type": "module",
   "main": "lib/index.js",
@@ -20,10 +20,10 @@
     }
   },
   "engines": {
-    "dsh": ">=0.3.0-rc.1 <0.4.0-0"
+    "dsh": ">=0.2.2-rc.1 <0.4.0-0"
   },
   "peerDependencies": {
-    "@deepseek-ai/dsh-typert-protocol": ">=0.3.0-rc.1 <0.4.0"
+    "@deepseek-ai/dsh-typert-protocol": ">=0.2.2-rc.1 <0.4.0-0"
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "~4.2.0",

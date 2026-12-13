@@ -56,7 +56,7 @@ DSH Web 界面右侧栏「文件」页的**文件管理与编辑器**（v2.5.0�
 
 ## 安装
 
-要求 DSH `>=0.3.0-rc.1 <0.4.0-0` 与 pnpm；已核对宿主：Web 0.3.0-rc.1（app.asar）。装完重启 DSH 生效。
+要求 DSH `>=0.2.2-rc.1 <0.4.0-0` 与 pnpm。下限不是随便取的：0.2.0-rc.1 里 `@deepseek-ai/dsh-client-ui-context-menu` 这个包还不存在（右键菜单服务 `contextMenus` 是 0.2.2-rc.1 才有的），`sidebar.right.tab.files.actions` 也要 0.2.1-rc.2 之后才有；0.2.2-rc.1 起本插件用到的四个座位（`sidebar.right.tab.document.actions` / `sidebar.right.pane.tab` / `sidebar.right.tab.files.actions` / `contextMenu.icon`）才齐全。已核对宿主：0.2.2-rc.1 与 0.3.0-rc.1（app.asar）。装完重启 DSH 生效。
 
 ```
 # 发布态
@@ -112,6 +112,10 @@ node test/client-smoke.test.mjs # 28 例：bundle、菜单、对话框、拖拽�
 ```
 
 ## 更新日志
+
+### v2.6.1
+- **放宽兼容范围**：`engines.dsh` / peer 由 `>=0.3.0-rc.1 <0.4.0-0` 放宽为 **`>=0.2.2-rc.1 <0.4.0-0`**。
+- **为什么不是 0.2.0-rc.1**：`@deepseek-ai/dsh-client-ui-context-menu`（右键菜单 `contextMenus` 服务与 `contextMenu.icon` 座位）在 0.2.0-rc.1 的 npm 上是 404，0.2.1-rc.2 也还没有；`sidebar.right.tab.files.actions` 同样是 0.2.1-rc.2 之后才有。0.2.2-rc.1 起本插件四个座位齐全。
 
 ### v2.6.0
 - **适配 DSH 0.3.0-rc.1**：`engines.dsh` / peer 统一为 `>=0.3.0-rc.1 <0.4.0-0`；dev 依赖对齐宿主同代（typert-protocol `0.3.0-rc.1`、cordis `~4.2.0`）并刷新 `node_modules`。
