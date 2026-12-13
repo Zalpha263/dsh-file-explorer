@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "File Manager and Editor",
-    "description": "Extends the official right-sidebar Files page with create/rename/delete for files and folders, workspace-relative path copy, and drag-to-composer @path references, while keeping the editor tab for the official read-only preview."
+    "description": "Extends the right-sidebar Files page with create/rename/delete for files and folders, absolute and workspace-relative path copy (both `/`), drag-to-composer @path references, and a version-checked editor for text files."
   }
 }

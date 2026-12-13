@@ -114,16 +114,20 @@ function makeFsStub(state) {
 }
 
 function bootHost(state = {}) {
-  const opts = Object.assign({ hideFile: null, notText: null, streamOverride: null, denyWrite: null, sessions: null, agents: null, policyCalls: [] }, state)
+  const opts = Object.assign({ hideFile: null, notText: null, streamOverride: null, denyWrite: null, sessions: null, agents: null, policyRoot: null, policyCalls: [] }, state)
   const ctx = new Context()
-  /* 会话策略桩：带 session 时返回该会话的 cwd 作为根（真实 dsh-sandbox-policy
-     就是这样把 session.header.cwd 当 workspace-write 边界的）。 */
+  /* 会话策略桩：带 session 时返回该会话的工作区根（真实 dsh-sandbox-policy 的
+     workspaceRoot = workingDirectory.get(session) ?? session.header.cwd ?? 部署根，
+     所以 Session 移动目录后策略根会跟着动）。policyRoot 用来模拟这种移动：
+     让策略根与 header.cwd 故意不同。 */
   ctx.provide('sandboxPolicy', {
     workspaceRoot: TMP,
     resolve: (request) => {
       opts.policyCalls.push(request)
       const session = request && request.session
-      const root = session && session.header && typeof session.header.cwd === 'string' ? session.header.cwd : TMP
+      const root = typeof opts.policyRoot === 'function' ? opts.policyRoot(session)
+        : opts.policyRoot !== null ? opts.policyRoot
+        : session && session.header && typeof session.header.cwd === 'string' ? session.header.cwd : TMP
       return { mode: 'workspace-write', workspaceRoot: root, root }
     }
   })
@@ -320,14 +324,19 @@ test('会话：带 sessionId 时读/写/策略都取该会话的 cwd（两个不
   }
 })
 
-test('旧调用：无 sessionId 时用 agents.roots() 的最近根会话解析路径与写根', async () => {
+test('旧调用：无 sessionId 时用 agents.list() 的最近根会话解析路径与写根（跳过子代理会话）', async () => {
   const dir = path.join(here, '.tmp-legacy')
+  const subDir = path.join(here, '.tmp-legacy-sub')
   await fs.rm(dir, { recursive: true, force: true })
+  await fs.rm(subDir, { recursive: true, force: true })
   await fs.mkdir(dir, { recursive: true })
+  await fs.mkdir(subDir, { recursive: true })
   await fs.writeFile(path.join(dir, 'a.md'), 'legacy\n', 'utf8')
   const session = makeSession('live', dir)
+  /* 比根会话更新、但属于子代理：不能把它的 cwd 借给旧调用。 */
+  const subagent = { id: 'sub', header: { cwd: subDir, origin: 'subagent' } }
   try {
-    const { svc, state } = bootHost({ agents: { roots: () => [{ session }] } })
+    const { svc, state } = bootHost({ agents: { list: () => [{ session }, { session: subagent }] } })
     assert.equal((await svc.fsRead('a.md')).text, 'legacy\n', '相对路径应落到最近根会话的 cwd')
     const wrote = await svc.fsWrite(path.join(dir, 'a.md'), 'legacy2\n', '')
     assert.ok(typeof wrote.version === 'string')
@@ -335,6 +344,37 @@ test('旧调用：无 sessionId 时用 agents.roots() 的最近根会话解析�
     assert.ok(state.policyCalls.some((request) => request && request.session && request.session.id === 'live'), '沙箱策略应收到最近根会话')
   } finally {
     await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(subDir, { recursive: true, force: true })
+  }
+})
+
+test('策略根：Session 工作目录移动后，写边界与相对路径都跟随 sandboxPolicy 的 workspaceRoot', async () => {
+  const original = path.join(here, '.tmp-original')
+  const moved = path.join(here, '.tmp-moved')
+  await fs.rm(original, { recursive: true, force: true })
+  await fs.rm(moved, { recursive: true, force: true })
+  await fs.mkdir(original, { recursive: true })
+  await fs.mkdir(moved, { recursive: true })
+  await fs.writeFile(path.join(moved, 'a.md'), 'moved\n', 'utf8')
+  try {
+    /* header.cwd 仍是创建时的原始项目；策略根已跟随 Session 移到 worktree。 */
+    const session = makeSession('wt', original)
+    const { svc } = bootHost({ sessions: new Map([['wt', session]]), policyRoot: () => moved })
+    const env = await svc.fsEnvironment('wt')
+    assert.equal(env.workspaceRoot, moved, 'environment 应报告策略根')
+    assert.equal(env.cwd, moved)
+    assert.equal((await svc.fsRead('a.md', undefined, 'wt')).text, 'moved\n', '相对路径应基于策略根')
+    const wrote = await svc.fsWrite(path.join(moved, 'a.md'), 'moved2\n', '', 'wt')
+    assert.ok(typeof wrote.version === 'string')
+    assert.equal(await fs.readFile(path.join(moved, 'a.md'), 'utf8'), 'moved2\n')
+    /* 原始项目不再是这个会话的工作区：写它必须被本插件的边界挡下。 */
+    await assert.rejects(() => svc.fsWrite(path.join(original, 'b.md'), 'x', '', 'wt'), /不在当前工作区内/)
+    const described = await svc.fsDescribe('a.md', 'wt')
+    assert.equal(described.insideWorkspace, true)
+    assert.equal(described.relative, 'a.md')
+  } finally {
+    await fs.rm(original, { recursive: true, force: true })
+    await fs.rm(moved, { recursive: true, force: true })
   }
 })
 
